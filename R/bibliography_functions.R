@@ -135,17 +135,28 @@ as.bibliography <- function(x, ...){
   x_list <- lapply(
     split(x, seq_len(nrow(x))),
     function(a){
-      a <- as.list(a)
+      a <- lapply(as.list(a), function(val){
+        if(is.list(val) && length(val) == 1L){
+          val <- val[[1]]
+        }
+        if(is.list(val)){
+          val <- unlist(val, use.names = FALSE)
+        }else if(is.atomic(val)){
+          val <- unname(val)
+        }
+        val
+      })
       if(any(names(a) == "author")){
-        if(is.character(a$author)){
+        if(is.character(a$author) && length(a$author) == 1L){
           a$author <- strsplit(a$author, " and ")[[1]]
         }
       }
       if(any(names(a) == "keywords")){
-        if(is.character(a$keywords)){
+        if(is.character(a$keywords) && length(a$keywords) == 1L){
           a$keywords <- strsplit(a$keywords, " and ")[[1]]
         }
       }
+      a <- a[!vapply(a, is.null, logical(1))]
       return(a)
     }
   )

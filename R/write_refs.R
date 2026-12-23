@@ -149,6 +149,9 @@ write_ris <- function(x,
 
   # then convert to ris, one entry at a time
   result <- lapply(x, function(a, lookup) {
+    if (any(names(a) == "author") && !is.null(a$author)) {
+      a$author <- format_ris_authors(unlist(a$author, use.names = FALSE))
+    }
 
     # convert to tagged vector
     b <- do.call(c, a)
@@ -206,4 +209,66 @@ write_ris <- function(x,
   },
   lookup = lookup_tibble)
   do.call(c, result)
+}
+
+#' Format author names in LastName, FirstName format for RIS export
+#' @param authors A character vector of author names.
+#' @return A character vector of author names formatted for RIS.
+#' @noRd
+#' @keywords Internal
+format_ris_authors <- function(authors) {
+  if (length(authors) == 0L) {
+    return(authors)
+  }
+  vapply(authors, format_ris_author, character(1), USE.NAMES = FALSE)
+}
+
+#' Format a single author name in LastName, FirstName format for RIS export
+#' @param author A length-1 character string representing one author name.
+#' @return A length-1 character string formatted for RIS.
+#' @noRd
+#' @keywords Internal
+format_ris_author <- function(author) {
+  if (is.na(author)) {
+    return(NA_character_)
+  }
+  author <- trimws(author)
+  if (!nzchar(author) || grepl(",", author, fixed = TRUE) || grepl("^\\{.*\\}$", author)) {
+    return(author)
+  }
+
+  tokens <- strsplit(author, "[[:space:]]+")[[1]]
+  if (length(tokens) <= 1L) {
+    return(author)
+  }
+
+  suffix <- NULL
+  suffixes <- c("jr", "jr.", "sr", "sr.", "ii", "iii", "iv")
+  if (length(tokens) >= 3L && tolower(tokens[length(tokens)]) %in% suffixes) {
+    suffix <- tokens[length(tokens)]
+    tokens <- tokens[-length(tokens)]
+  }
+
+  # Preserve "LastName Initials" strings (e.g. PubMed/MEDLINE "McGuinness LA", "Smith II", "Westgate MJ Jr.")
+  last_token <- tokens[length(tokens)]
+  prev_tokens <- tokens[-length(tokens)]
+  if (grepl("^[[:upper:]]{1,3}$", last_token) && any(grepl("[[:lower:]]", prev_tokens))) {
+    return(author)
+  }
+
+  family <- tokens[length(tokens)]
+  given <- tokens[-length(tokens)]
+
+  # Keep lowercase surname particles (e.g. "van", "der", "de") with family name
+  particles <- c("da", "das", "de", "del", "della", "den", "der", "di", "dos", "du", "la", "le", "ten", "van", "von")
+  while (length(given) > 1L && given[length(given)] %in% particles) {
+    family <- paste(given[length(given)], family)
+    given <- given[-length(given)]
+  }
+
+  formatted <- paste0(family, ", ", paste(given, collapse = " "))
+  if (!is.null(suffix)) {
+    formatted <- paste0(formatted, ", ", suffix)
+  }
+  formatted
 }

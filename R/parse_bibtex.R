@@ -46,8 +46,8 @@ parse_bibtex <- function(x){
 
     # split authors
     if(any(names(result) == "author")){
-      if(any(stringr::str_detect(result$author, "and"))){
-        result$author <- strsplit(result$author, "\\s*and\\s*")
+      if(any(stringr::str_detect(result$author, "\\s+and\\s+"), na.rm = TRUE)){
+        result$author <- strsplit(result$author, "\\s+and\\s+")
       }
     }
 
